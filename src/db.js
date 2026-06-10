@@ -15,13 +15,11 @@ const AUDIO_DIR = process.env.AUDIO_DIR || path.join(DATA_DIR, 'audios');
   try { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); } catch(e) {}
 });
 
-const ADMIN_HASH = '$2a$10$wN2sY2K7DoZcMX.3k/aBAO6BkfcjmC4bg3C8Ofsg0S7XBsRLkdbni';
+const ADMIN_HASH = '$2a$10$.bi4pu462UPZHk.Xwzbwhe3/m/ZBca6573NVA2e8bw6hsrDhARjZO';
 
 const DEFAULT = {
   usuarios: [
-    { id:1, nome:'Administrador', email:'admin@arrozmarket.com.br',
-      senha:ADMIN_HASH, role:'admin', avatar:'AD', criadoEm:'2025-01-01T00:00:00Z', ativo:true },
-    { id:2, nome:'Fábio Toledo', email:'fabio@arrozmarket.com.br',
+    { id:1, nome:'Fábio Toledo', email:'fabio.toledo@arrozmarket.online',
       senha:ADMIN_HASH, role:'admin', avatar:'FT', criadoEm:'2025-01-01T00:00:00Z', ativo:true },
   ],
   videos: [
@@ -48,6 +46,7 @@ const DEFAULT = {
     { id:'qui',   nome:'Quirera',                      preco: 38.50, variacao:-0.30, cls:'baixa',   unidade:'sc 60kg', fonte:'Notícias Agrícolas' },
   ],
   curtidas: {},
+  comentarios: {},  /* { videoId: [ {id, uid, nome, avatar, texto, ts, aprovado} ] } */
   config: { siteTitulo:'ArrozMarket', corDestaque:'#C8A84B', tickerAtivo:true, proximoId:10 }
 };
 
@@ -83,6 +82,37 @@ const db = {
     return { curtido, likes: i>=0?_db.videos[i].likes:0 };
   },
   getCurtida(uid,vid) { return !!_db.curtidas[`${uid}_${vid}`]; },
+
+  /* ─── COMENTÁRIOS ─── */
+  getComentarios(vid) {
+    if (!_db.comentarios) _db.comentarios = {};
+    return (_db.comentarios[vid] || []).filter(c => c.aprovado);
+  },
+  getAllComentarios(vid) {
+    if (!_db.comentarios) _db.comentarios = {};
+    return _db.comentarios[vid] || [];
+  },
+  addComentario(vid, dados) {
+    if (!_db.comentarios) _db.comentarios = {};
+    if (!_db.comentarios[vid]) _db.comentarios[vid] = [];
+    const novo = { id: Date.now(), ...dados, aprovado: false, ts: Date.now() };
+    _db.comentarios[vid].unshift(novo);
+    salvarDB(_db);
+    return novo;
+  },
+  aprovarComentario(vid, cid) {
+    if (!_db.comentarios?.[vid]) return null;
+    const i = _db.comentarios[vid].findIndex(c => c.id === cid);
+    if (i < 0) return null;
+    _db.comentarios[vid][i].aprovado = true;
+    salvarDB(_db);
+    return _db.comentarios[vid][i];
+  },
+  deletarComentario(vid, cid) {
+    if (!_db.comentarios?.[vid]) return;
+    _db.comentarios[vid] = _db.comentarios[vid].filter(c => c.id !== cid);
+    salvarDB(_db);
+  },
   getConfig()         { return _db.config; },
   updateConfig(d)     { _db.config={..._db.config,...d}; salvarDB(_db); return _db.config; },
   nextId()            { return ++_db.config.proximoId; },

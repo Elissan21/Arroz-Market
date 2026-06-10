@@ -104,7 +104,45 @@ router.get('/audios/:id/curtida', autenticar, (req, res) => {
   res.json({ curtido: db.getCurtida(req.user.id, parseInt(req.params.id)) });
 });
 
-/* ═══ ADMIN ══════════════════════════════════════════════════════════ */
+/* ═══ COMENTÁRIOS ════════════════════════════════════════════════════ */
+
+// Listar comentários aprovados de um episódio (público)
+router.get('/audios/:id/comentarios', (req, res) => {
+  res.json(db.getComentarios(parseInt(req.params.id)));
+});
+
+// Postar comentário (requer login)
+router.post('/audios/:id/comentarios', autenticar, (req, res) => {
+  const vid   = parseInt(req.params.id);
+  const texto = (req.body.texto || '').trim();
+  if (!texto || texto.length < 2)  return res.status(400).json({ erro: 'Comentário muito curto.' });
+  if (texto.length > 600)          return res.status(400).json({ erro: 'Máximo 600 caracteres.' });
+  const novo = db.addComentario(vid, {
+    uid:    req.user.id,
+    nome:   req.user.nome,
+    avatar: req.user.avatar || req.user.nome.slice(0,2).toUpperCase(),
+    texto,
+  });
+  res.status(201).json(novo);
+});
+
+// Admin: listar todos (incluindo não aprovados)
+router.get('/admin/audios/:id/comentarios', autenticar, soAdmin, (req, res) => {
+  res.json(db.getAllComentarios(parseInt(req.params.id)));
+});
+
+// Admin: aprovar comentário
+router.put('/admin/comentarios/:vid/:cid/aprovar', autenticar, soAdmin, (req, res) => {
+  const r = db.aprovarComentario(parseInt(req.params.vid), parseInt(req.params.cid));
+  if (!r) return res.status(404).json({ erro: 'Comentário não encontrado.' });
+  res.json(r);
+});
+
+// Admin: deletar comentário
+router.delete('/admin/comentarios/:vid/:cid', autenticar, soAdmin, (req, res) => {
+  db.deletarComentario(parseInt(req.params.vid), parseInt(req.params.cid));
+  res.json({ ok: true });
+});
 
 router.get('/admin/audios',    autenticar, soAdmin, (_, res) => res.json(db.getAllVideos()));
 
